@@ -10,6 +10,7 @@ const inputComplemento = document.getElementById('input-complemento');
 
 const OPCOES_SERVICO = [
   { value: 'montagem', label: 'Montagem' },
+  { value: 'montagem + instalação', label: 'Montagem + Instalação' },
   { value: 'desmontagem', label: 'Desmontagem' },
   { value: 'desmontagem + montagem', label: 'Desmontagem + Montagem' },
   { value: 'instalação', label: 'Instalação' },
@@ -19,12 +20,13 @@ const OPCOES_SERVICO = [
 ];
 
 let ultimoCepConsultado = '';
+
 function escapeHTML(str) {
   return str
     .replace(/&/g, '&')
     .replace(/</g, '<')
     .replace(/>/g, '>')
-    .replace(/"/g, '"')
+    .replace(/"/g, '"');
 }
 
 async function buscarViaCep(cepDigits) {
@@ -153,33 +155,39 @@ function formatDateBR(date) {
   return date.toLocaleDateString('pt-BR');
 }
 
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
+function preencherDocumento() {
   const hoje = new Date();
   const validade = new Date(hoje);
   validade.setDate(validade.getDate() + 15);
+
   document.getElementById('pdf-emissao').textContent = formatDateBR(hoje);
   document.getElementById('pdf-validade').textContent = formatDateBR(validade);
+
   const cliente = inputCliente ? inputCliente.value.trim() : '';
   const logradouro = inputLogradouro.value.trim();
   const numero = inputNumero.value.trim();
   const complemento = inputComplemento.value.trim();
   const bairro = inputBairro.value.trim();
   const cep = inputCep.value.trim();
+
   document.getElementById('pdf-cliente').textContent = cliente || '-';
   const sigCliente = document.getElementById('sig-cliente');
   if (sigCliente) {
     sigCliente.textContent = cliente || 'De acordo (Cliente)';
   }
+
   document.getElementById('pdf-logradouro').textContent = logradouro;
   document.getElementById('pdf-numero').textContent = numero;
   document.getElementById('pdf-complemento').textContent = complemento || '-';
   document.getElementById('pdf-bairro').textContent = bairro;
   document.getElementById('pdf-cep').textContent = cep;
+
   const tbody = document.getElementById('pdf-items-body');
   tbody.innerHTML = '';
+
   const itens = document.querySelectorAll('.movel-item');
   let totalGeral = 0;
+
   itens.forEach((item, index) => {
     const nome = item.querySelector('.input-movel-nome').value.trim();
     const servicoEl = item.querySelector('.input-movel-servico');
@@ -193,9 +201,11 @@ form.addEventListener('submit', (e) => {
     const valorUnit = Number(precoDigits) / 100;
     const subtotal = valorUnit * qtd;
     totalGeral += subtotal;
+
     const obsHtml = observacao
       ? `<span class="item-obs-pdf"><strong>Obs.:</strong> ${escapeHTML(observacao)}</span>`
       : '';
+
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="cell-center">${String(index + 1).padStart(3, '0')}</td>
@@ -207,9 +217,74 @@ form.addEventListener('submit', (e) => {
     `;
     tbody.appendChild(tr);
   });
+
   document.getElementById('pdf-geral').innerHTML = `<strong>${formatCurrencyBR(totalGeral)}</strong>`;
+
+  return cliente || logradouro || 'Cliente';
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const nomeRef = preencherDocumento();
   const tituloAnterior = document.title;
-  document.title = `Orcamento - ${cliente || logradouro}`;
+  document.title = `Orcamento - ${nomeRef}`;
   window.print();
   document.title = tituloAnterior;
 });
+
+const btnSharePdf = document.getElementById('btn-share-pdf');
+
+if (btnSharePdf) {
+  btnSharePdf.addEventListener('click', async () => {
+    if (!form.reportValidity()) {
+      return;
+    }
+
+    const nomeRef = preencherDocumento();
+    const nomeArquivo = `Orcamento - ${nomeRef}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+    const docSheet = document.getElementById('doc-sheet');
+
+    const textoOriginal = btnSharePdf.textContent;
+    btnSharePdf.disabled = true;
+    btnSharePdf.textContent = 'Gerando PDF...';
+
+    docSheet.classList.add('rendering-pdf');
+
+    try {
+      const opt = {
+        margin: 0,
+        filename: nomeArquivo,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      const pdfBlob = await html2pdf().set(opt).from(docSheet).outputPdf('blob');
+      const arquivoPdf = new File([pdfBlob], nomeArquivo, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [arquivoPdf] })) {
+        await navigator.share({
+          title: nomeArquivo.replace('.pdf', ''),
+          text: `Segue o orçamento de montagem de móveis - ${nomeRef}`,
+          files: [arquivoPdf]
+        });
+      } else {
+        const urlBlob = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = urlBlob;
+        link.download = nomeArquivo;
+        link.click();
+        URL.revokeObjectURL(urlBlob);
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        console.error('Erro ao compartilhar orçamento:', error);
+        alert('Não foi possível abrir o compartilhamento. Tente usar o botão Gerar PDF.');
+      }
+    } finally {
+      docSheet.classList.remove('rendering-pdf');
+      btnSharePdf.disabled = false;
+      btnSharePdf.textContent = textoOriginal;
+    }
+  });
+}
