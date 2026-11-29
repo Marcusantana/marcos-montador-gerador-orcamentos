@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerador de Orçamento</title>
+  <link rel="stylesheet" href="../static/css/style.css">
+</head>
+<body>
+  <main class="form-panel no-print">
+    <h1>Orçamento :</h1>
+    <p class="subtitle">Preencha as informações do cliente e adicione os móveis do serviço.</p>
+    <form id="budget-form">
+      <fieldset class="group-box">
+        <legend>Informações do Atendimento</legend>
+        <div class="field">
+          <label for="input-cliente">Nome do cliente</label>
+          <input type="text" id="input-cliente" placeholder="Ex: João da Silva" required>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="input-cep">CEP</label>
+            <input type="text" id="input-cep" placeholder="00000-000" maxlength="9" required>
+          </div>
+          <div class="field">
+            <label for="input-bairro">Bairro</label>
+            <input type="text" id="input-bairro" placeholder="Ex: Centro" required>
+          </div>
+        </div>
+        <div class="row-street">
+          <div class="field">
+            <label for="input-logradouro">Logradouro</label>
+            <input type="text" id="input-logradouro" placeholder="Ex: Rua das Flores" required>
+          </div>
+          <div class="field">
+            <label for="input-numero">Número</label>
+            <input type="text" id="input-numero" placeholder="Ex: 123" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="input-complemento">Complemento</label>
+          <input type="text" id="input-complemento" placeholder="Ex: Bloco B, Apto 204 (opcional)">
+        </div>
+      </fieldset>
+      <fieldset class="group-box">
+        <legend>Móveis a serem montados</legend>
+        <div id="moveis-list">
+          <div class="movel-item">
+            <div class="field">
+              <label>Móvel / Descrição</label>
+              <input type="text" class="input-movel-nome" placeholder="Ex: Guarda-roupa 6 portas" required>
+            </div>
+            <div class="field">
+              <label>Tipo de serviço</label>
+              <select class="input-movel-servico" required>
+                <option value="" disabled selected>Selecione o serviço</option>
+                <option value="montagem">Montagem</option>
+                <option value="desmontagem">Desmontagem</option>
+                <option value="desmontagem + montagem">Desmontagem + Montagem</option>
+                <option value="instalação">Instalação</option>
+                <option value="instalação de cortinas">Instalação de cortinas</option>
+                <option value="instalação + suporte TV">Instalação + Suporte TV</option>
+                <option value="ajuste/reparo">Ajuste / Reparo</option>
+              </select>
+            </div>
+            <div class="row-item-values">
+              <div class="field">
+                <label>Quantidade</label>
+                <input type="number" class="input-movel-qtd" value="1" min="1" required>
+              </div>
+              <div class="field">
+                <label>Valor Unit. (R$)</label>
+                <input type="text" class="input-movel-preco" placeholder="0,00" required>
+              </div>
+            </div>
+            <div class="field field-movel-obs">
+              <label>Observações deste móvel</label>
+              <textarea class="input-movel-obs" rows="6"  placeholder="Ex: Parede de drywall, necessita bucha específica..."></textarea>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="btn-add-movel" class="btn-add">+ Adicionar outro móvel</button>
+      </fieldset>
+      <button type="submit" class="btn-print">Gerar PDF</button>
+    </form>
+  </main>
+
+  <article class="doc-sheet" id="doc-sheet">
+    <header class="doc-header">
+      <div class="logo-box">
+        <img src="../static/images/logo.png" alt="Logo" id="pdf-logo" onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
+        <span id="logo-fallback" class="logo-fallback">Seu Logo<br>Aqui</span>
+      </div>
+      <div class="emitter-box">
+        <h2 id="fixed-nome">MARCOS SANTANA MONTADOR</h2>
+        <p><strong>CNPJ:</strong> <span id="fixed-cnpj">30.603.429/0001-34</span></p>
+        <p><strong>Telefone:</strong> <span id="fixed-telefone">(21) 99772-6361</span></p>
+        <p><strong>E-mail:</strong> <span id="fixed-email">marcos1353crv@hotmail.com</span></p>
+        <p><strong>Serviço:</strong> Montagem de Móveis</p>
+      </div>
+    </header>
+    <section class="meta-bar">
+      <span><strong>Orçamento</strong></span>
+      <span><strong>Emitido em:</strong> <span id="pdf-emissao">--/--/----</span></span>
+      <span><strong>Válido até:</strong> <span id="pdf-validade">--/--/----</span></span>
+    </section>
+    <section class="client-box">
+      <div class="client-banner">DADOS DO ATENDIMENTO</div>
+      <div class="client-rows">
+        <div class="address-split">
+          <div class="address-left">
+            <p><strong>Cliente:</strong> <span id="pdf-cliente">-</span></p>
+            <p><strong>Logradouro:</strong> <span id="pdf-logradouro">-</span></p>
+            <p><strong>Complemento:</strong> <span id="pdf-complemento">-</span></p>
+          </div>
+          <div class="address-right">
+            <p><strong>Bairro:</strong> <span id="pdf-bairro">-</span></p>
+            <p><strong>Número:</strong> <span id="pdf-numero">-</span></p>
+            <p><strong>CEP:</strong> <span id="pdf-cep">-</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="items-section">
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th class="col-cod">Cód.</th>
+            <th class="col-item">Móvel / Descrição</th>
+            <th class="col-servico">Serviço</th>
+            <th class="col-qtd">Quantidade</th>
+            <th class="col-money">Valor Unit.</th>
+            <th class="col-money">Total</th>
+          </tr>
+        </thead>
+        <tbody id="pdf-items-body">
+        </tbody>
+        <tfoot>
+          <tr class="summary-row">
+            <td colspan="5" class="cell-right"><strong>Total Geral</strong></td>
+            <td id="pdf-geral" class="cell-right"><strong>R$ 0,00</strong></td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+    <section class="payment-line">
+      <p><strong>Formas de Pagamento:</strong> Dinheiro ou PIX</p>
+    </section>
+    <section class="terms-box">
+      <p>
+        Este orçamento tem <strong>validade de 15 dias</strong> a partir da data de emissão.
+        Os serviços prestados contam com <strong>garantia de 90 dias</strong> contra defeitos de montagem/instalação,
+        e informamos que <strong>não realizamos o transporte das mercadorias</strong> para o local onde a montagem/instalação será feita.
+      </p>
+    </section>
+    <footer class="doc-footer">
+      <div class="signatures signatures-single">
+        <div class="sig-box">
+          <img
+            src="../static/images/assinatura.png"
+            alt="Assinatura do Responsável"
+            class="sig-image"
+            onerror="this.style.display='none';"
+          >
+          <span class="sig-line">Responsável / Prestador</span>
+        </div>
+      </div>
+      <div class="bottom-bar">
+        <span id="footer-contato">marcos1353crv@hotmail.com | (21) 99772-6361</span>
+      </div>
+    </footer>
+  </article>
+  <script src="../static/js/script.js"></script>
+</body>
+</html>
